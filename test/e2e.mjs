@@ -198,7 +198,8 @@ await shot(A, '14-match-end-A');
 await shot(B, '15-match-end-B');
 const [ea, eb] = await Promise.all([ds(A, '#matchEnd'), ds(B, '#matchEnd')]);
 check('match end shown on both with mirrored winner', matchEndSeen && ((ea.winner === 'me' && eb.winner === 'them') || (ea.winner === 'them' && eb.winner === 'me')), `A ${ea.winner}, B ${eb.winner}`);
-check('night results identical on both phones', nightChecks >= 2 && nightMismatch === 0, `${nightChecks} night sheets compared, ${nightMismatch} mismatches`);
+// A 2-0 match shows only one night sheet: the deciding night goes straight to the match-end screen (checked above).
+check('night results identical on both phones', nightChecks >= 1 && nightMismatch === 0, `${nightChecks} night sheets compared, ${nightMismatch} mismatches`);
 check('panel scores agree after every turn', scoreMismatch === 0, `${turns} turns, ${scoreMismatch} mismatches`);
 
 // 5. rematch: A asks, B accepts, both get a fresh table
