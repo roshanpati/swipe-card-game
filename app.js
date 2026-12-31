@@ -300,7 +300,7 @@ function renderPanels(st, prev) {
 // Wide screens only (hidden by CSS elsewhere): tonight's tricks as readable cards + this night's turn log.
 function renderWide(st) {
   const tb = $('#tricksBig');
-  if (!tb || getComputedStyle(tb.parentElement).display === 'none') return;
+  if (!tb) return;
   const theirHand = st.phase === 'pick' ? st.hands[G.them] : [];
   tb.innerHTML = st.tricks.map(id => cardHTML(id, { size: 'big', cls: theirHand.includes(id) ? '' : 'spent', tag: theirHand.includes(id) ? '' : 'Played' })).join('');
   const rows = st.history.filter(ev => ev.night === st.night && st.phase === 'pick').slice(-7).reverse();
