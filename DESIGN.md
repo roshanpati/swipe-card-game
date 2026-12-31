@@ -64,3 +64,7 @@ Reduce Motion: crossfades only, same labels, result announced in a live region.
 
 Springs (pattern P07): drag follows the finger 1:1; release hands velocity to a spring (damping ratio 0.78, bounce about 0.22); dragging down rubber-bands at 0.3x.
 Haptics (pattern P58): select = 6 ms, lock = 18 ms, good result = 12-40-24, alarm = 60-40-60. Each always paired with a visual beat.
+
+## Guided practice round
+
+Founder request 2026-12-31 ("do a tour to teach the gameplay") overrides the handbook ban on tours (9.3) for this game only: an optional practice round on the real table with a scripted bot, a spotlight, captions of 10 words or fewer, step dots and a quiet Skip. It is offered once to a first-time invited player and is always available from the landing page, the invite screen and the "?" sheet.

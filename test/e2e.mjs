@@ -16,7 +16,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const browser = await (process.env.BROWSER === 'webkit' ? webkit : chromium).launch();
 const mk = (vp, dev, name) => browser.newContext({ viewport: vp, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: process.env.REDUCED ? 'reduce' : 'no-preference', userAgent: devices[dev].userAgent })
-  .then(async c => { await c.addInitScript(n => { localStorage.setItem('swipe:name', n); }, name); return c; });
+  .then(async c => { await c.addInitScript(n => { localStorage.setItem('swipe:name', n); localStorage.setItem('swipe:tourDone', '1'); }, name); return c; });
 const ctxA = await mk({ width: 390, height: 844 }, 'iPhone 13', 'Ana');
 const ctxB = await mk({ width: 412, height: 915 }, 'Pixel 7', 'Ben');
 const A = await ctxA.newPage(), B = await ctxB.newPage();
@@ -49,7 +49,7 @@ async function lockCard(p, id, { viaInspectTap = false } = {}) {
   await tapCard(p, id);
   await p.waitForSelector('#inspect:not([hidden])');
   if (viaInspectTap) await p.locator('#inspectCard').tap();
-  else await p.locator('#lockBtn').tap();
+  else { await sleep(200); await p.locator('#lockBtn').tap(); }
   await p.waitForFunction(id => !document.querySelector(`#hand .hand-card[data-card="${id}"]`) || document.querySelector('#slotMe .card'), id, { timeout: 8000 });
 }
 const waitCanPick = (p, ms = 30000) => p.waitForFunction(() => document.getElementById('app').dataset.canPick === '1', null, { timeout: ms });

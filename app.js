@@ -4,6 +4,7 @@ import { createSync, newRoomCode } from './net.js';
 import { sfx, unlock, haptic, isMuted, setMuted } from './sound.js';
 import { cardHTML, lootHTML, tokenHTML, sortStash, setsHTML, chipsHTML, gemSvg, icon, fmt, lootLabel } from './ui-cards.js';
 import { M, reduced, applyMotionVars, wait, anim, rect, fly, spring, countUp } from './ui-anim.js';
+import { tourCompute, tourBotCard, createOverlay } from './tour.js';
 
 applyMotionVars();
 const $ = (s, r = document) => r.querySelector(s);
@@ -86,7 +87,8 @@ function startGame(room, seat) {
 function schedule() {
   if (!G || G.queued) return;
   G.queued = true;
-  requestAnimationFrame(() => { G.queued = false; update(); });
+  const g = G;                                           // the tour swaps G: clear the flag on the context that asked
+  requestAnimationFrame(() => { g.queued = false; if (g === G) update(); });
 }
 
 const myName = () => cleanName(G.sync.mine.name) || defaultName();
@@ -104,6 +106,7 @@ function update() {
   const { sync } = G;
   const mine = sync.mine, theirs = sync.theirs;
   if (sync.ready && !mine.name) { sync.update({ name: defaultName() }); return; }
+  if (G.hold) return;                                    // seat-2 first-visit offer is showing
   if (!G.shownTable) {
     if (theirs.seq > 0 || sync.peerOnline) enterTable();
     else { renderInvite(); return; }
@@ -113,7 +116,7 @@ function update() {
   const mm = mine.match | 0, tm = theirs.match | 0;
   if (mm !== tm) { closeTransient(); showMatchEnd(G.overCache, true); updateCanPick(); return; }
   const [pa, pb] = seatPicks();
-  const st = computeState(`${G.room}:${mm}`, pa, pb);
+  const st = G.tour ? tourCompute(pa, pb) : computeState(`${G.room}:${mm}`, pa, pb);
   const prev = G.disp;
   if (!prev || prev.seed !== st.seed) { newMatch(st); return; }
   if (st.g === prev.g + 1 && st.last && st.last.g === prev.g) { reveal(prev, st); return; }
@@ -183,6 +186,7 @@ function peerAway() { return G.shownTable && !G.sync.peerOnline && Date.now() - 
 function renderTheirState() {
   const el = $('#rival .state'), st = G.disp;
   if (peerAway()) { el.className = 'state away'; el.textContent = 'Their phone is away'; return; }
+  if (G.sync.theirs.tour && !(st && st.phase === 'pick' && st.locked[G.them])) { el.className = 'state tour'; el.textContent = 'Learning the ropes'; el.dataset.k = ''; return; }
   if (!st || st.phase !== 'pick') { el.className = 'state'; el.textContent = ''; return; }
   if (st.locked[G.them]) { el.className = 'state locked'; el.textContent = 'Locked'; }
   else if (el.dataset.k !== `t${st.g}` || el.classList.contains('away') || el.classList.contains('locked') || !el.textContent) {
@@ -401,7 +405,7 @@ function renderBoard(st, prev, flags) {
 // ---------- hand ----------
 function canPick() {
   const st = G && G.disp;
-  return !!st && st.phase === 'pick' && !st.locked[G.me] && G.sync.ready && !G.busy && !G.sheetOpen
+  return !!st && st.phase === 'pick' && !st.locked[G.me] && G.sync.ready && !G.busy && !G.sheetOpen && !(G.tour && G.tour.block)
     && app.dataset.screen === 'table' && $('#matchEnd').hidden;
 }
 function updateCanPick() {
@@ -427,7 +431,7 @@ function renderHand(st, flags = {}) {
   if (key === G.handKey && !flags.deal) return;
   G.handKey = key;
   if (G.sel && !ids.includes(G.sel)) deselect(true);
-  hand.innerHTML = ids.map(id => `<button type="button" class="hand-card ${G.sel === id ? 'sel' : ''}" data-card="${id}" aria-label="${isTrick(id) ? TRICKS[id].name + '. ' + TRICKS[id].text : 'Crew ' + id}">${cardHTML(id, { size: 'hand' })}</button>`).join('');
+  hand.innerHTML = ids.map(id => `<button type="button" class="hand-card ${G.sel === id ? 'sel' : ''}" data-card="${id}"${G.tour && G.tour.hideDagger && id === 'dagger' ? ' style="visibility:hidden"' : ''} aria-label="${isTrick(id) ? TRICKS[id].name + '. ' + TRICKS[id].text : 'Crew ' + id}">${cardHTML(id, { size: 'hand' })}</button>`).join('');
   layoutHand();
 }
 
@@ -490,7 +494,7 @@ function dealIn(st) {
 function select(id) {
   if (!canPick()) return;
   const prev = G.sel;
-  G.sel = id;
+  G.sel = id; G.selAt = performance.now();
   $$('#hand .hand-card').forEach(b => b.classList.toggle('sel', b.dataset.card === id));
   sfx.select(); haptic('select');
   const box = $('#inspectCard');
@@ -532,7 +536,7 @@ const handEl = $('#hand');
 handEl.addEventListener('pointerdown', e => {
   const b = e.target.closest('.hand-card');
   if (!b || !G) return;
-  if (!canPick()) { nudge(b); return; }
+  if (!canPick() || (G.tour && !G.tour.allows(b.dataset.card))) { nudge(b); return; }
   G.press = { id: b.dataset.card, x: e.clientX, y: e.clientY, src: 'hand', el: b, moved: false, samples: [{ x: e.clientX, y: e.clientY, t: performance.now() }] };
   try { b.setPointerCapture(e.pointerId); } catch {}
 });
@@ -551,7 +555,8 @@ inspectCard.addEventListener('pointermove', e => { if (G && G.press && G.press.s
 inspectCard.addEventListener('pointerup', e => { untilt(); pressUp(e); });
 inspectCard.addEventListener('pointercancel', () => { untilt(); if (G && G.drag) endDrag({ x: 0, y: 0 }, false); if (G) G.press = null; });
 inspectCard.addEventListener('pointerleave', () => { if (!G || !G.press) untilt(); });
-$('#lockBtn').addEventListener('click', () => { if (G && G.sel) lock(G.sel); });
+// a touch also sends a click right after it; when this button appears under the finger that click must not lock
+$('#lockBtn').addEventListener('click', () => { if (G && G.sel && performance.now() - (G.selAt || 0) > 150) lock(G.sel); });
 
 function tilt(e) {
   if (reduced()) return;
@@ -652,7 +657,7 @@ function nudge(el) { if (!reduced()) anim(el.firstElementChild, [{ transform: 't
 async function lock(id) {
   if (!canPick()) return;
   const st = G.disp;
-  if (!st.hands[G.me].includes(id)) return;
+  if (!st.hands[G.me].includes(id) || (G.tour && !G.tour.allows(id))) return;
   G.busy = true;
   const src = $('#inspectCard .card') || $(`#hand .hand-card[data-card="${CSS.escape(id)}"] .card`);
   const from = src ? rect(src) : null;
@@ -922,6 +927,7 @@ function buildHelp() {
     .map(([k, t]) => `<span>${gemSvg(k)}${t}</span>`).join('');
   $('#helpSheet').innerHTML = `
     <button class="icon-btn sheet-close" type="button" aria-label="Close" id="helpClose"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button class="btn ghost help-tour" type="button" id="helpTour">Play the tour</button>
     <h2>Rules</h2>
     <ol class="rules">
       <li>Each turn one loot card flips into the pot.</li>
@@ -934,6 +940,7 @@ function buildHelp() {
     <h3>Tricks</h3>
     <div class="trick-list">${TRICK_IDS.map(id => `<div class="trick-row">${cardHTML(id, { size: 'chip' })}<p><strong>${TRICKS[id].name}</strong>${TRICKS[id].text}</p></div>`).join('')}</div>`;
   $('#helpClose').addEventListener('click', () => closeSheet($('#helpSheet')));
+  $('#helpTour').addEventListener('click', () => { closeSheet($('#helpSheet')); startTour(); });
 }
 
 function showNightSheet(st, res, key) {
@@ -1051,6 +1058,169 @@ function updateRematch() {
 }
 function hideMatchEnd() { const el = $('#matchEnd'); if (!el.hidden) { el.hidden = true; G.endKey = ''; } }
 
+// ---------- guided practice round (rules taught by playing; state from tour.js) ----------
+const TOUR_FLAG = 'swipe:tourDone';
+const tourEl = $('#tour');
+let tourOverlay = null;
+$('#howBtn').addEventListener('click', () => startTour());
+$('#learnBtn').addEventListener('click', () => startTour());
+$('#offerTour').addEventListener('click', () => startTour());
+$('#offerSkip').addEventListener('click', () => { LS.set(TOUR_FLAG, '1'); if (G) { G.hold = false; app.dataset.screen = 'invite'; schedule(); } });
+$('#tourSkip').addEventListener('click', () => endTour('skip'));
+$('#tourDone').addEventListener('click', () => endTour('done'));
+
+function showOffer() { G.hold = true; app.dataset.screen = 'offer'; $('#offerTour').focus({ preventScroll: true }); }
+
+function startTour() {
+  if (G && G.tour) return;
+  if (G && (G.busy || G.drag)) { setTimeout(startTour, 150); return; }
+  unlock();
+  const saved = G;
+  const origin = !G ? 'landing' : G.hold ? 'offer' : G.shownTable ? 'table' : 'invite';
+  if (saved) { closeTransient(); ['#helpSheet', '#nameSheet'].forEach(s => closeSheet($(s))); saved.sync.update({ tour: true }); }
+  const name = saved ? myName() : (cleanName($('#nameInput').value) || defaultName());
+  const sync = {
+    mine: { v: 1, seq: 1, name, match: 0, picks: [] }, theirs: { v: 1, seq: 1, name: 'Nix', match: 0, picks: [] },
+    ready: true, peerOnline: true, update(patch) { Object.assign(sync.mine, patch); sync.mine.seq++; schedule(); }, close() {},
+  };
+  G = {
+    room: 'TOUR', seat: 1, me: 0, them: 1, t0: Date.now(), sync, status: { connected: true }, shownTable: true,
+    disp: null, busy: false, pending: false, queued: false, flags: {}, sel: null, press: null, drag: null, handKey: '', sheetKey: '', sheetOpen: false,
+    scoreShown: [null, null], overCache: null, endKey: '', lastEmote: 0, lastTauntAt: 0,
+  };
+  const T = G.tour = { saved, origin, block: true, only: null, hideDagger: true, dead: false, tap: null };
+  T.allows = id => !T.only || T.only === id;
+  app.dataset.screen = 'table'; app.dataset.tour = '1';
+  tourEl.hidden = false; $('#tourEnd').hidden = true; delete tourEl.dataset.outcome;
+  $('#tourDone').textContent = { landing: 'Start a game', invite: 'Back to your table', offer: 'Go to the table', table: 'Back to the game' }[origin];
+  tourOverlay = createOverlay(tourEl, { reduced, onTap: () => T.tap && T.tap() });
+  schedule();
+  tourScript(T).catch(e => { if (!T.dead) console.error(e); });
+}
+
+async function tourScript(T) {
+  const until = pred => new Promise((res, rej) => {
+    const id = setInterval(() => { if (T.dead) { clearInterval(id); rej(new Error('tour ended')); } else if (pred()) { clearInterval(id); res(); } }, 50);
+  });
+  const settled = g => until(() => G.disp && G.disp.g === g && !G.busy && !G.pending && !G.drag);
+  const say = (step, sels, msg, mode = 'act') => {
+    tourOverlay.dots(step);
+    T.block = mode !== 'act'; updateCanPick();
+    tourOverlay.show(sels.map(s => (typeof s === 'string' ? $(s) : s)), msg, mode);
+    if (mode !== 'tap') return null;
+    return new Promise(res => { T.tap = () => { T.tap = null; sfx.select(); res(); }; });
+  };
+  const play = async (g, delay) => {                 // wait for the player's lock, then the bot answers it
+    await until(() => G.sync.mine.picks.length > g && !G.busy);
+    T.block = true; updateCanPick();
+    await wait(delay);
+    await until(() => !G.busy);
+    tourOverlay.clear();
+    G.sync.theirs.picks.push(tourBotCard(G.disp, G.sync.mine.picks));
+    G.sync.theirs.seq++; schedule();
+    await settled(g + 1);
+    return G.disp;
+  };
+  const out = k => { tourEl.dataset.outcome = k; };
+  await settled(0); await wait(reduced() ? 300 : 1100);
+  await say(1, ['.pot-wrap'], 'Win this loot.', 'tap');
+  say(1, ['#hand'], 'Tap a card. Tap again to lock.');
+  await until(() => G.sync.mine.picks.length > 0 && !G.busy);
+  say(2, ['#slotThem', '#slotMe'], 'Both flip together. Higher card wins.', 'none');
+  await play(0, 1700);
+  out('win');
+  await say(2, ['#you .stash', '#you .score'], 'You took it. Loot is points.', 'tap');
+  await say(3, ['#hand'], 'Played cards are gone.', 'tap');
+  await say(3, ['#rival .chips'], 'You can see what they have left.', 'tap');
+  say(3, ['#hand'], 'Play another card.');
+  await play(1, 500);
+  out('loss');
+  await say(3, ['#rival .stash', '#rival .score'], 'Their card was higher. They took it.', 'tap');
+  say(4, ['.pot-wrap', '#hand'], 'Alarm! Lower card takes it.');
+  let st = await play(2, 500);
+  const took = st.last.taker === G.me;
+  out(took ? 'alarm-me' : 'alarm-them');
+  const side = took ? '#you' : '#rival';
+  await say(4, [side + ' .stash', side + ' .score'], took ? 'Ouch, the low card takes it.' : 'Escaped. They took it.', 'tap');
+  say(5, ['.pot-wrap', '#hand'], 'Play any card.');
+  await play(3, 500);
+  out('standoff');
+  await say(5, ['.pot-wrap'], 'Tie! Both cards spent. Pot grows.', 'tap');
+  say(5, ['.pot-wrap', '#hand'], 'Win the bigger pot.');
+  await play(4, 500);
+  out('set');
+  await say(6, ['#you .sets', '#you .stash'], '3 of a colour = +5.', 'tap');
+  tourOverlay.clear();
+  await dealTrick(T);
+  T.only = 'dagger';
+  say(7, ['#hand .hand-card[data-card="dagger"]'], 'Tricks bend the rules. Read the card.');
+  st = await play(5, 600);
+  T.only = null;
+  out(st.last.winner === G.me ? 'trick' : 'trick-lost');
+  await say(7, ['#you .stash', '#you .score'], 'Dagger beats 8 and up.', 'tap');
+  tourFinale(T, st);
+}
+
+function dealTrick(T) {
+  T.hideDagger = false;
+  const el = $('#hand .hand-card[data-card="dagger"]');
+  if (!el) return wait(0);
+  el.style.visibility = '';
+  el.classList.add('new-trick'); sfx.trickIn(); haptic('select');
+  setTimeout(() => el.classList.remove('new-trick'), 2400);
+  const inner = el.firstElementChild;
+  if (reduced()) { anim(inner, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); return wait(300); }
+  const d = rect($('#deck')), r = rect(el);
+  anim(inner, [{ transform: 'translate(' + (d.left - r.left) + 'px, ' + (d.top - r.top) + 'px) scale(.4) rotate(-14deg)', opacity: 0 }, { transform: 'translateY(-26px) scale(1.25)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }], { duration: M.deal * 1.6, easing: M.easeOut });
+  return wait(M.deal * 1.6 + 150);
+}
+
+function tourFinale(T, st) {
+  tourOverlay.dots(8);
+  T.block = true; updateCanPick();
+  tourOverlay.show([], '', 'none');
+  const end = $('#tourEnd');
+  $('#tourScore').textContent = 'Practice score ' + st.scores[G.me].total + '. You\u2019re ready.';
+  end.hidden = false;
+  tourEl.dataset.outcome = 'end';
+  sfx.fanfare(); haptic('good');
+  const pips = $$('.te-pips i', end); pips.forEach(i => i.classList.remove('on'));
+  if (reduced()) anim(end, [{ opacity: 0 }, { opacity: 1 }], { duration: 250, fill: 'none' });
+  else {
+    anim(end, [{ opacity: 0, transform: 'translate(-50%, -46%) scale(.92)' }, { opacity: 1, transform: 'translate(-50%, -50%) scale(1)' }], { duration: 420, easing: M.easePunch, fill: 'none' });
+    anim($('.te-title', end), [{ backgroundPosition: '100% 0' }, { backgroundPosition: '-60% 0' }], { duration: 1600, delay: 200, easing: M.easeOut, fill: 'none' });
+  }
+  pips.forEach((i, k) => setTimeout(() => { i.classList.add('on'); sfx.clink(k); }, 450 + k * 300));
+  setTimeout(() => $('#tourDone').focus({ preventScroll: true }), 200);
+}
+
+function endTour(how) {
+  const T = G && G.tour;
+  if (!T || T.ending) return;
+  T.ending = true; T.dead = true;
+  LS.set(TOUR_FLAG, '1');
+  const go = () => {
+    if (G.busy || G.drag) { setTimeout(go, 100); return; }
+    tourOverlay.destroy(); tourOverlay = null;
+    tourEl.hidden = true; delete app.dataset.tour; delete tourEl.dataset.outcome;
+    $('#inspect').hidden = true;
+    G = T.saved;
+    if (!G) { showLanding(); if (how === 'done') $('#createBtn').click(); return; }
+    G.sync.update({ tour: false });
+    G.hold = false;
+    G.disp = null; G.handKey = ''; G.scoreShown = [null, null]; G.flags = {}; G.sel = null;
+    $('#slotMe').dataset.k = ''; $('#slotThem').dataset.k = '';
+    app.dataset.screen = G.shownTable ? 'table' : 'invite';
+    schedule();
+  };
+  go();
+}
+
 // ---------- boot ----------
 const p = parseHash();
-if (p) startGame(p.room, p.seat); else showLanding();
+if (p) {
+  const firstVisit = p.seat === 2 && !LS.get(TOUR_FLAG) && !LS.get('swipe:' + p.room + ':2');
+  startGame(p.room, p.seat);
+  if (firstVisit) showOffer();
+} else showLanding();
+

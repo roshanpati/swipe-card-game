@@ -36,6 +36,7 @@
         <input id="nameInput" maxlength="14" spellcheck="false" enterkeyhint="go">
       </label>
       <button id="createBtn" class="btn primary" type="submit">Start a game</button>
+      <button id="howBtn" class="btn text" type="button">How to play</button>
     </form>
     <p class="land-foot">2 players &middot; 2 phones &middot; best of 3 nights</p>
   </section>
@@ -52,6 +53,16 @@
         </div>
       </div>
       <p id="invStatus" class="inv-status" role="status"></p>
+      <button id="learnBtn" class="btn text" type="button">Learn while you wait</button>
+    </div>
+  </section>
+
+  <section id="offer" class="screen" aria-labelledby="offerTitle">
+    <div class="inv-wrap offer-wrap">
+      <p class="eyebrow">You&rsquo;re invited</p>
+      <h2 id="offerTitle" class="offer-title">First time here?</h2>
+      <button id="offerTour" class="btn primary wide" type="button">Learn in 60 seconds</button>
+      <button id="offerSkip" class="btn text" type="button">Skip to the table</button>
     </div>
   </section>
 
@@ -133,6 +144,17 @@
 
   <section id="matchEnd" class="match-end" hidden aria-label="Match result"></section>
 
+  <div id="tour" class="tour" hidden>
+    <svg class="tour-dim" aria-hidden="true" preserveAspectRatio="none"><path fill-rule="evenodd" d=""/></svg>
+    <div class="tour-top"><button id="tourSkip" class="tour-skip" type="button">Skip</button><div class="tour-dots" aria-hidden="true"></div></div>
+    <div class="tour-cap" hidden role="status" aria-live="polite"><p class="tour-text"></p></div>
+    <div id="tourEnd" class="tour-end" hidden role="dialog" aria-labelledby="tourEndTitle">
+      <div class="te-pips" aria-hidden="true"><i></i><i></i></div>
+      <h2 id="tourEndTitle" class="te-title">Win 2 nights to win the match.</h2>
+      <p id="tourScore" class="te-line"></p>
+      <button id="tourDone" class="btn primary wide" type="button"></button>
+    </div>
+  </div>
   <div id="fx" class="fx" aria-hidden="true"></div>
   <div id="live" class="sr" aria-live="polite"></div>
 </div>

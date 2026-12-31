@@ -9,6 +9,8 @@ Two thieves, one vault, two phones. An original 2-player card game.
 3. Both cards flip together. The higher card takes the loot. If the pot is negative (an alarm), the lower card takes it.
 4. Equal cards are a standoff: both cards are spent and the pot stays for the next turn.
 5. Each night has 11 turns and two new trick cards (Boss, Double, Shield, Echo, Dagger, Mirror, Spy, Thief). The **?** sheet lists them.
+New here? **How to play** (landing), **Learn while you wait** (invite) or **Play the tour** (in the ? sheet) runs a 60-second practice round against a bot.
+
 6. Highest loot after a night wins it. Three gems of one colour add +5. First to win 2 nights wins the match.
 
 ## Run locally
@@ -28,6 +30,7 @@ node test/sim.mjs 500               # 500 random matches through the engine
 node test/net.live.mjs              # two-seat sync over the real public brokers
 node test/e2e.mjs                   # full match on two headless phones (server must be running)
 node test/e2e-tricks.mjs            # scripted Echo, Shield and Thief turns through the real screen
+node test/e2e-tour.mjs              # guided practice round: every lesson, seat-2 offer, skip, replay from ?
 ```
 
 `e2e.mjs` options: `TURNS=5` for a short smoke run, `SEED=11` for another bot game, `REDUCED=1` for Reduce Motion. Screenshots go to `test/shots/` (not committed).

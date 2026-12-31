@@ -14,7 +14,8 @@ const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ?
 
 // a room whose night 1 deals Shield + Echo with an alarm at turn 2..6, and whose night 2 deals Thief after two positive loot cards
 let code = null, ai = -1;
-for (let i = 0; i < 200000 && !code; i++) {
+const start = Math.floor(Math.random() * 1e7);         // fresh room each run: one broker keeps old seat docs
+for (let i = start; i < start + 200000 && !code; i++) {
   const c = 'TRK' + i.toString(36).toUpperCase();
   const seed = c + ':0';
   const plan = trickPlan(seed);
@@ -29,7 +30,7 @@ console.log(`room ${code}, first alarm at night 1 turn ${ai}`);
 const browser = await chromium.launch();
 const mk = async (vp, dev, name) => {
   const c = await browser.newContext({ viewport: vp, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: devices[dev].userAgent });
-  await c.addInitScript(n => localStorage.setItem('swipe:name', n), name);
+  await c.addInitScript(n => { localStorage.setItem('swipe:name', n); localStorage.setItem('swipe:tourDone', '1'); }, name);
   return c;
 };
 const A = await (await mk({ width: 390, height: 844 }, 'iPhone 13', 'Ana')).newPage();
@@ -43,7 +44,7 @@ async function lockCard(p, id) {
   const b = await p.locator(`#hand .hand-card[data-card="${id}"]`).boundingBox();
   await p.touchscreen.tap(b.x + b.width / 2, b.y + Math.min(22, b.height / 3));
   await p.waitForSelector('#inspect:not([hidden])');
-  await p.locator('#lockBtn').tap();
+  await sleep(200); await p.locator('#lockBtn').tap();
   await p.waitForSelector('#slotMe .card', { timeout: 8000 });
 }
 async function turn(ca, cb, shotsAt = []) {
