@@ -2,7 +2,7 @@
 // over the real public MQTT brokers. Run: python3 -m http.server 8765 (in the project folder), then
 //   node test/e2e.mjs            full match + rematch + screenshots in test/shots/
 //   TURNS=4 node test/e2e.mjs    quick smoke (stops after 4 turns)
-import { chromium, devices } from 'playwright';
+import { chromium, webkit, devices } from 'playwright';
 import fs from 'node:fs';
 
 const BASE = process.env.BASE || 'http://localhost:8765/index.html';
@@ -14,7 +14,7 @@ const results = [];
 const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ' — ' + detail : ''}`); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const browser = await chromium.launch();
+const browser = await (process.env.BROWSER === 'webkit' ? webkit : chromium).launch();
 const mk = (vp, dev, name) => browser.newContext({ viewport: vp, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: process.env.REDUCED ? 'reduce' : 'no-preference', userAgent: devices[dev].userAgent })
   .then(async c => { await c.addInitScript(n => { localStorage.setItem('swipe:name', n); }, name); return c; });
 const ctxA = await mk({ width: 390, height: 844 }, 'iPhone 13', 'Ana');
