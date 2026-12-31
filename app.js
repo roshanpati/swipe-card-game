@@ -186,7 +186,7 @@ function peerAway() { return G.shownTable && !G.sync.peerOnline && Date.now() - 
 function renderTheirState() {
   const el = $('#rival .state'), st = G.disp;
   if (peerAway()) { el.className = 'state away'; el.textContent = 'Their phone is away'; return; }
-  if (G.sync.theirs.tour && !(st && st.phase === 'pick' && st.locked[G.them])) { el.className = 'state tour'; el.textContent = 'Learning the ropes'; el.dataset.k = ''; return; }
+  if (G.sync.theirs.tour && !(st && st.phase === 'pick' && st.locked[G.them])) { el.className = 'state learning'; el.textContent = 'Learning the ropes'; el.dataset.k = ''; return; }
   if (!st || st.phase !== 'pick') { el.className = 'state'; el.textContent = ''; return; }
   if (st.locked[G.them]) { el.className = 'state locked'; el.textContent = 'Locked'; }
   else if (el.dataset.k !== `t${st.g}` || el.classList.contains('away') || el.classList.contains('locked') || !el.textContent) {
@@ -443,7 +443,7 @@ function layoutHand() {
   const cw = cards[0].firstElementChild.offsetWidth || 58;
   const ch = cw * 1.4;
   const W = hand.clientWidth;
-  const minStep = Math.max(46, cw * 0.62);
+  const minStep = Math.max(44, cw * 0.55);   // 44 px visible per card = touch-target minimum
   const single = n === 1 || (W - cw) / (n - 1) >= minStep;
   const half = Math.ceil(n / 2);
   const rows = single ? [cards] : [cards.slice(0, half), cards.slice(half)];

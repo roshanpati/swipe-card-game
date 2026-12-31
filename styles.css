@@ -506,4 +506,4 @@ body:has(#inspect:not([hidden])) .tour-cap { opacity: 0; pointer-events: none; }
 .te-line { margin: 0 0 6px; color: var(--muted); font: 700 15px var(--font-u); }
 #app[data-tour] .util > * { visibility: hidden; }
 #app[data-tour] #potHint { visibility: hidden; }
-.state.tour { color: var(--gold); }
+.state.learning { color: var(--gold); }  /* not .tour: that class is the full-screen tour layer */
