@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SWIPE</title>
+<meta name="description" content="A two-phone card duel. Two thieves, one vault, one night.">
+<meta name="theme-color" content="#0A0E1A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SWIPE">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Manrope:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app" data-screen="boot">
+
+  <section id="landing" class="screen" aria-label="Start">
+    <div class="land-hero" aria-hidden="true">
+      <div class="land-dial"></div>
+      <div class="land-cards">
+        <div class="land-card l1"></div>
+        <div class="land-card l2"></div>
+      </div>
+    </div>
+    <h1 class="logo">SWIPE</h1>
+    <p class="land-tag">Two thieves. One vault. One night.</p>
+    <form id="landForm" class="land-form" autocomplete="off">
+      <label class="field">
+        <span class="field-label">Your name</span>
+        <input id="nameInput" maxlength="14" spellcheck="false" enterkeyhint="go">
+      </label>
+      <button id="createBtn" class="btn primary" type="submit">Start a game</button>
+    </form>
+    <p class="land-foot">2 players &middot; 2 phones &middot; best of 3 nights</p>
+  </section>
+
+  <section id="invite" class="screen" aria-label="Invite">
+    <div class="inv-wrap">
+      <p class="eyebrow" id="invEyebrow">Your table</p>
+      <h2 id="roomCode" class="room-code"></h2>
+      <div id="invHost">
+        <div class="inv-link"><input id="inviteLink" readonly aria-label="Invite link"></div>
+        <div class="inv-actions">
+          <button id="shareBtn" class="btn primary" type="button">Send invite</button>
+          <button id="copyBtn" class="btn ghost" type="button">Copy link</button>
+        </div>
+      </div>
+      <p id="invStatus" class="inv-status" role="status"></p>
+    </div>
+  </section>
+
+  <section id="table" class="screen" aria-label="Table">
+    <header class="util">
+      <button id="helpBtn" class="icon-btn" type="button" aria-label="Rules">?</button>
+      <div class="util-mid"><span id="nightLabel"></span><span id="netStatus" class="net" hidden></span></div>
+      <button id="muteBtn" class="icon-btn" type="button" aria-label="Sound"></button>
+    </header>
+
+    <section class="panel rival" id="rival">
+      <div class="p-head">
+        <div class="who">
+          <span class="avatar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5c3-1.6 6.2-1.4 9.5.6 3.3-2 6.5-2.2 9.5-.6-.4 4-2.4 6.2-5 6.2-1.9 0-3.3-1.2-4.5-2.6-1.2 1.4-2.6 2.6-4.5 2.6-2.6 0-4.6-2.2-5-6.2z"/></svg>
+          </span>
+          <span class="name"></span>
+          <span class="state"></span>
+          <span class="bubble" hidden></span>
+        </div>
+        <div class="pips" aria-label="Nights won"></div>
+        <div class="score" data-their-score>0</div>
+      </div>
+      <div class="chips" aria-label="Their cards left"></div>
+      <div class="p-loot"><div class="stash"></div><div class="sets"></div></div>
+      <div class="p-extra"><p class="eyebrow">Tonight&rsquo;s tricks</p><div class="tricks-big" id="tricksBig"></div></div>
+    </section>
+
+    <main class="board" id="board">
+      <div class="dial" aria-hidden="true"><div class="dial-ring"></div><div class="dial-heat"></div></div>
+      <div class="slot them" id="slotThem"></div>
+      <div class="pot-wrap">
+        <div class="pot" id="pot" aria-live="off"></div>
+        <div class="pot-meta"><span id="potValue" class="pot-value"></span><span id="potHint" class="hint"></span></div>
+        <div class="deck" id="deck" aria-label="Loot left"><span></span></div>
+      </div>
+      <div class="slot me" id="slotMe"></div>
+      <div class="banner" id="banner" aria-hidden="true"></div>
+    </main>
+
+    <section class="panel you" id="you">
+      <div class="p-extra"><p class="eyebrow">This night</p><div class="log" id="log"></div></div>
+      <div class="p-loot"><div class="stash"></div><div class="sets"></div></div>
+      <div class="p-head">
+        <div class="who">
+          <button class="name-btn" type="button" id="myName" aria-label="Your name"><span class="avatar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.5c3-1.6 6.2-1.4 9.5.6 3.3-2 6.5-2.2 9.5-.6-.4 4-2.4 6.2-5 6.2-1.9 0-3.3-1.2-4.5-2.6-1.2 1.4-2.6 2.6-4.5 2.6-2.6 0-4.6-2.2-5-6.2z"/></svg>
+          </span><span class="name"></span></button>
+          <span class="bubble" hidden></span>
+          <button id="tauntBtn" class="taunt-btn" type="button" aria-label="Taunt" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H9l-5 4z"/></svg>
+          </button>
+        </div>
+        <div class="pips" aria-label="Nights won"></div>
+        <div class="score" data-my-score>0</div>
+      </div>
+    </section>
+
+    <div class="hand" id="hand" aria-label="Your hand"></div>
+  </section>
+
+  <div id="inspect" class="inspect" hidden>
+    <div class="inspect-card" id="inspectCard"></div>
+    <button id="lockBtn" class="btn primary lock-btn" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>Lock</button>
+  </div>
+
+  <div id="tauntMenu" class="taunt-menu" hidden role="menu"></div>
+
+  <div id="sheetBack" class="sheet-back" hidden></div>
+  <section id="nightSheet" class="sheet" hidden aria-label="Night result"></section>
+  <section id="helpSheet" class="sheet help" hidden aria-label="Rules"></section>
+  <section id="nameSheet" class="sheet small" hidden aria-label="Your name">
+    <form id="nameForm" class="name-form">
+      <label class="field"><span class="field-label">Your name</span><input id="nameEdit" maxlength="14" spellcheck="false"></label>
+      <button class="btn primary" type="submit">Save</button>
+    </form>
+  </section>
+
+  <section id="matchEnd" class="match-end" hidden aria-label="Match result"></section>
+
+  <div id="fx" class="fx" aria-hidden="true"></div>
+  <div id="live" class="sr" aria-live="polite"></div>
+</div>
+<script src="vendor/mqtt.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
