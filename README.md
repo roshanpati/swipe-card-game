@@ -9,9 +9,9 @@ Two thieves, one vault, two phones. An original 2-player card game.
 3. Both cards flip together. The higher card takes the loot. If the pot is negative (an alarm), the lower card takes it.
 4. Equal cards are a standoff: both cards are spent and the pot stays for the next turn.
 5. Each night has 11 turns and two new trick cards (Boss, Double, Shield, Echo, Dagger, Mirror, Spy, Thief). The **?** sheet lists them.
-New here? **How to play** (landing), **Learn while you wait** (invite) or **Play the tour** (in the ? sheet) runs a 60-second practice round against a bot.
-
 6. Highest loot after a night wins it. Three gems of one colour add +5. First to win 2 nights wins the match.
+
+New here? **How to play** (landing), **Learn while you wait** (invite) or **Play the tour** (in the ? sheet) runs a 60-second practice round against a bot.
 
 ## Run locally
 
